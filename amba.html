@@ -188,17 +188,22 @@ PADDR can be unaligned, but the result is UNPREDICTABLE (COMPLETER may utilize t
 ### Validity rules
 <!-- .slide: data-background="yellow" -->
 
-| Always | PSEL    | PSEL & PENABLE | PSEL & PENABLE & PREADY |
-| :---:  | :---:   | :---:          | :---:                   |
-| PSEL   | PENABLE | PREADY         | PRDATA                  |
-|        | PADDR   |                | PSLVERR                 |
-|        | PPROT   |                |                         |
-|        | PSTRB   |                |                         |
-|        | PWDATA  |                |                         |
+| Always | PSEL       | PSEL & PENABLE | PSEL & PENABLE & PREADY |
+| :---:  | :---:      | :---:          | :---:                   |
+| PSEL   | PENABLE    | PREADY         | PRDATA (2)              |
+|        | PADDR      |                | PSLVERR                 |
+|        | PPROT      |                |                         |
+|        | PWRITE     |                |                         |
+|        | PSTRB      |                |                         |
+|        | PWDATA (1) |                |                         |
 <!-- .element: style="font-size: 0.5em !important;" -->
 
-> * **Until APB4:** it is **recommended** that address and write signals not be changed immediately after a transfer, but remain stable until the next one (this reduces power consumption).
-> * **APB5:** signals that are not required to be valid **should** be driven to zero.
+> 1. PWDATA: write transfers only, and only the byte lanes with PSTRB high.
+> 2. PRDATA: read transfers only.
+<!-- .element: style="font-size: 0.4em !important;" -->
+
+> Before APB5, holding PADDR and write signals stable after a transfer was recommended (to save power);
+> since APB5, invalid/unused signals should be driven to 0.
 <!-- .element: style="font-size: 0.4em !important;" -->
 </script></section></section><section ><section data-markdown><script type="text/template">
 <!-- ###################################################################### -->
@@ -420,12 +425,15 @@ HRESP was 2 bits wide in AHB2, to support SPLIT and RETRY, something that was re
 | Always      | HTRANS!=IDLE | WR data phase | RD data phase & HREADYOUT & !HRESP |
 | :---:       | :---:        | :---:         | :---:                              |
 | HSEL        | HBURST       | HWDATA        | HRDATA                             |
-| HADDR       | HSIZE        | HWSTRB        |                                    |
+| HADDR (1)   | HSIZE        | HWSTRB        |                                    |
 | HTRANS      | HPROT        |               |                                    |
-| HMASTLOCK   | HWRITE       |               |                                    |
-| HREADY[OUT] |              |               |                                    |
+| HREADY[OUT] | HWRITE       |               |                                    |
 | HRESP       |              |               |                                    |
+| HMASTLOCK   |              |               |                                    |
 <!-- .element: style="font-size: 0.5em !important;" -->
+
+> 1. HADDR is listed as always valid, although it is only sampled with HTRANS != IDLE: it must not be X in IDLE.
+<!-- .element: style="font-size: 0.4em !important;" -->
 
 > * Signals which are not required to be valid can take any value, but 0 or X are recommended.
 > * In data transfers with invalid byte lanes, it is recommended that those be 0.
@@ -739,6 +747,28 @@ Allows a single physical AXI-S interface to be used as multiple logical interfac
 * It is recommended not to use the User Defined Signals because have no defined uses, which can lead to interoperability issues
 * When implemented it is not required to support all the channels
 * Its width is implementation-defined and can be different for each channel
+</script></section><section data-markdown><script type="text/template">
+### Validity rules
+<!-- .slide: data-background="yellow" -->
+
+| Always  | AWVALID | WVALID    | BVALID | ARVALID | RVALID    |
+| :---:   | :---:   | :---:     | :---:  | :---:   | :---:     |
+| AWVALID | AWID    | WDATA (1) | BID    | ARID    | RID       |
+| AWREADY | AWADDR  | WSTRB     | BRESP  | ARADDR  | RRESP     |
+| WVALID  | AWLEN   | WLAST     |        | ARLEN   | RLAST     |
+| WREADY  | AWSIZE  |           |        | ARSIZE  | RDATA (2) |
+| BVALID  | AWBURST |           |        | ARBURST |           |
+| BREADY  | AWLOCK  |           |        | ARLOCK  |           |
+| ARVALID | AWCACHE |           |        | ARCACHE |           |
+| ARREADY | AWPROT  |           |        | ARPROT  |           |
+| RVALID  |         |           |        |         |           |
+| RREADY  |         |           |        |         |           |
+<!-- .element: style="font-size: 0.5em !important;" -->
+
+> 1. WDATA: only the byte lanes with WSTRB high.
+> 2. RDATA: only with RRESP OKAY or EXOKAY ("read data is not valid" with SLVERR and DECERR),
+> and only the byte lanes of the beat, given by its size and address.
+<!-- .element: style="font-size: 0.4em !important;" -->
 </script></section></section><section ><section data-markdown><script type="text/template"><!-- ###################################################################### -->
 ### AXI-Lite
 <!-- .slide: data-background="#581845" -->
@@ -811,6 +841,27 @@ xRESP[1:0] | Response
 10         | **SLVERR:** destination was reached, but it wants to return an ERROR condition (e.g., overrun/underrun, unsupported transfer size, write access attempted to read-only location, timeout, access attempted to a disabled or powered-down function)
 11         | **DECERR:** DECode ERRor, typically generated by an interconnect, to indicate that there is nothing at the transaction address (the specification recommends routing a default device, being it charge of returns this response)
 <!-- .element: style="font-size: 0.5em !important;" -->
+</script></section><section data-markdown><script type="text/template">
+### Validity rules
+<!-- .slide: data-background="yellow" -->
+
+| Always  | AWVALID | WVALID    | BVALID | ARVALID | RVALID    |
+| :---:   | :---:   | :---:     | :---:  | :---:   | :---:     |
+| AWVALID | AWADDR  | WDATA (1) | BRESP  | ARADDR  | RRESP     |
+| AWREADY | AWPROT  | WSTRB     |        | ARPROT  | RDATA (2) |
+| WVALID  |         |           |        |         |           |
+| WREADY  |         |           |        |         |           |
+| BVALID  |         |           |        |         |           |
+| BREADY  |         |           |        |         |           |
+| ARVALID |         |           |        |         |           |
+| ARREADY |         |           |        |         |           |
+| RVALID  |         |           |        |         |           |
+| RREADY  |         |           |        |         |           |
+<!-- .element: style="font-size: 0.5em !important;" -->
+
+> 1. WDATA: only the byte lanes with WSTRB high.
+> 2. RDATA: only with RRESP OKAY ("read data is not valid" with SLVERR and DECERR).
+<!-- .element: style="font-size: 0.4em !important;" -->
 </script></section></section><section ><section data-markdown><script type="text/template"><!-- ###################################################################### -->
 ### AXI-Stream
 <!-- .slide: data-background="#581845" -->
